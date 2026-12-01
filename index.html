@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Light Bikes</title>
+  <link rel="stylesheet" href="style.css">
+  <style>:root { --bg: #03040a; --accent: #39d7ff; }</style>
+</head>
+<body>
+  <main id="game-container">
+    <canvas id="game" aria-label="Light Bikes game area"></canvas>
+
+    <div class="topbar">
+      <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause"></button>
+      <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute"></button>
+    </div>
+
+    <!-- Menu / pausa / fine partita -->
+    <div id="overlay" class="overlay">
+      <div class="overlay-content">
+        <h1 id="overlay-title"></h1>
+        <p id="overlay-text"></p>
+        <div id="overlay-choices"></div>
+        <div id="overlay-buttons"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Percorsi SEMPRE relativi: il gioco viene pubblicato in /<nome-repo>/play/ -->
+  <script>window.PP_INFO = {"howToPlay": "Your bike moves on its own; steer with the arrow keys or WASD, or swipe on a touch screen. Tapping the left or right half of the screen turns left or right. Avoid all walls and trails, and trap your rivals so they crash first. Win three rounds to win the match.", "controls": [{"input": "Arrow keys / WASD", "action": "Turn"}, {"input": "Swipe", "action": "Turn in that direction"}, {"input": "Tap left · right", "action": "Turn left · right"}, {"input": "Esc / P", "action": "Pause"}], "tips": ["Stay away from corners and narrow gaps: they become traps.", "Cut across a rival's path just ahead of them, not behind.", "Keep a big empty area for yourself towards the end of a round.", "In a four-bike arena, let rivals crash into each other first."]};</script>
+  <script src="kit.js"></script>
+  <script src="art.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
+  "title": "Light Bikes",
+  "description": "Race glowing light bikes that leave walls of light behind them. Trap your rivals and survive the neon arena. Free arcade game in your browser.",
+  "about": "Light Bikes is a fast, tense arcade duel set in a dark neon arena. Every bike leaves a solid wall of light behind it wherever it goes, and that wall never disappears. Touch any wall, your own included, or the edge of the arena, and your bike explodes.\n\nYou can only turn left or right at right angles, and you never stop moving, so every turn is a decision about space. The arena fills up quickly with glowing trails, and the winner is the rider who keeps room to manoeuvre the longest. The best riders do more than survive: they cut across a rival's path and box them into a dead end.\n\nRace a single rival in a duel or take on three at once in a four-bike free-for-all. Choose rivals that are easy-going, smart about open space, or fast and aggressive hunters that try to cut you off. The first rider to win three rounds takes the match.",
+  "howToPlay": "Your bike moves on its own; steer with the arrow keys or WASD, or swipe on a touch screen. Tapping the left or right half of the screen turns left or right. Avoid all walls and trails, and trap your rivals so they crash first. Win three rounds to win the match.",
+  "controls": [
+    {
+      "input": "Arrow keys / WASD",
+      "action": "Turn"
+    },
+    {
+      "input": "Swipe",
+      "action": "Turn in that direction"
+    },
+    {
+      "input": "Tap left · right",
+      "action": "Turn left · right"
+    },
+    {
+      "input": "Esc / P",
+      "action": "Pause"
+    }
+  ],
+  "tips": [
+    "Stay away from corners and narrow gaps: they become traps.",
+    "Cut across a rival's path just ahead of them, not behind.",
+    "Keep a big empty area for yourself towards the end of a round.",
+    "In a four-bike arena, let rivals crash into each other first."
+  ],
+  "faq": [
+    {
+      "question": "Is Light Bikes free to play?",
+      "answer": "Yes. Light Bikes is free and runs in your browser with no download or account."
+    },
+    {
+      "question": "Can I turn back on myself?",
+      "answer": "No. Bikes can only turn left or right; a full reverse would crash into your own trail."
+    },
+    {
+      "question": "What happens if two bikes crash at the same moment?",
+      "answer": "If no bike survives, the round is a draw and nobody scores."
+    }
+  ],
+  "category": "Arcade",
+  "tags": [
+    "light bikes",
+    "neon",
+    "arcade",
+    "trails",
+    "snake"
+  ],
+  "author": "PewPlay",
+  "playMode": "SinglePlayer",
+  "orientation": "landscape",
+  "cover": "cover.jpg",
+  "screenshots": [
+    "screenshots/1.jpg",
+    "screenshots/2.jpg",
+    "screenshots/3.jpg"
+  ],
+  "added": "2026-12-01",
+  "draft": false
+}
