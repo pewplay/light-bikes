@@ -287,7 +287,8 @@
   canvas.addEventListener('pointermove', function (e) {
     if (!swipe || e.pointerId !== swipe.id || paused || phase !== 'run') return;
     var dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
-    if (Math.hypot(dx, dy) > 26) {
+    // a near-diagonal swipe is ambiguous: wait until one axis clearly wins
+    if (Math.hypot(dx, dy) > 26 && Math.max(Math.abs(dx), Math.abs(dy)) > Math.min(Math.abs(dx), Math.abs(dy)) * 1.4) {
       pressTurn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3));
       swipe.x = e.clientX; swipe.y = e.clientY;
     }
@@ -522,16 +523,13 @@
       var ageMs = Math.min(100, Math.max(0, performance.now() - hostTickAt));
       var cells = phase === 'run' && b.alive ? ageMs / STEP_ONLINE : 0;
       if (i === 1 && predDir != null && b.alive) {
-        // my turn already bends the head: travel to the next cell line in
-        // the old heading, then along the predicted one
-        var toLine = Math.max(0, 1 - cells);
-        var rest = Math.max(0, cells - 0) ;
-        var x = b.x + DIRS[b.d][0] * Math.min(cells, 1);
-        var y = b.y + DIRS[b.d][1] * Math.min(cells, 1);
-        if (rest > 0) { /* bend starts at once for feel, capped below */ }
-        void toLine;
+        // Predicted turn as an L: to the corner along the old heading, then
+        // along the new one (draw() inserts the corner point in the trail,
+        // so no segment ever runs diagonally).
         var bend = Math.min(1, (performance.now() - predAt) / STEP_ONLINE);
-        return [x + DIRS[predDir][0] * bend * 0.5, y + DIRS[predDir][1] * bend * 0.5];
+        var straight = Math.min(cells, 1);
+        return [b.x + DIRS[b.d][0] * straight + DIRS[predDir][0] * bend * 0.5,
+                b.y + DIRS[b.d][1] * straight + DIRS[predDir][1] * bend * 0.5];
       }
       return [b.x + DIRS[b.d][0] * cells, b.y + DIRS[b.d][1] * cells];
     }
@@ -570,6 +568,11 @@
           var px = x0 + (p[0] + 0.5) * c, py = y0 + (p[1] + 0.5) * c;
           if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         });
+        if (mode === 'online' && room && !room.isHost && b.i === 1 && predDir != null && b.alive) {
+          // corner of the predicted L, so the trail bends at a right angle
+          var ageC = Math.min(1, Math.max(0, performance.now() - hostTickAt) / STEP_ONLINE);
+          ctx.lineTo(x0 + (b.x + DIRS[b.d][0] * ageC + 0.5) * c, y0 + (b.y + DIRS[b.d][1] * ageC + 0.5) * c);
+        }
         ctx.lineTo(x0 + (head[0] + 0.5) * c, y0 + (head[1] + 0.5) * c);
       };
       ctx.save();
