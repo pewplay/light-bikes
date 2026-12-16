@@ -14,6 +14,11 @@
  * sent as a reliable event; the host applies it at its next step and its
  * state reconciles the prediction. The rival head is extrapolated by
  * velocity x message age (cap 100 ms). No fixed-constant chases anywhere.
+ * Zero-bar HUD (Tank Duel standard, adapted): mode panel top-left, big
+ * scoreboard top-centre with a colour bar per bike, red fullscreen +
+ * pause/sound top-right (also in the menu), mini ping bottom-left
+ * online only, small ghost turn pads on touch. Clean panels, the neon
+ * stays in the arena.
  * Probes p0/p1/ball report head positions in cell coordinates on both
  * screens for lag-test.cjs; there is no pointer-follow piece in this game,
  * so no meScreen probe (the local command is a turn, measured in tests as
@@ -270,6 +275,7 @@
   var KEY2 = { KeyD: 0, KeyS: 1, KeyA: 2, KeyW: 3 };
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === 'Escape' && fsElement()) return; // Esc exits fullscreen, no pause
     if (e.code === 'Escape' || e.code === 'KeyP') {
       if (phase !== 'menu' && mode) { e.preventDefault(); togglePause(); }
       return;
@@ -303,9 +309,13 @@
   canvas.addEventListener('pointercancel', function () { swipe = null; });
 
   document.querySelectorAll('.turn-btn').forEach(function (btn) {
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) {
+      btn.addEventListener(t, function () { btn.classList.remove('on'); });
+    });
     btn.addEventListener('pointerdown', function (e) {
       e.preventDefault();
       btn.blur();
+      btn.classList.add('on');
       if (paused || phase !== 'run') return;
       var parts = btn.dataset.turn.split(',');
       var who = +parts[0], side = +parts[1];
@@ -470,9 +480,7 @@
     mode = 'online';
     againMe = againPeer = false; waitShown = false; predDir = null; hist = [];
     startMatch('online');
-    $('ping').classList.remove('hidden');
     net = window.PewPlayNet.create(room, {
-      pingEl: $('ping'),
       getState: function () {
         return room.isHost ? hostState() : { ph: phase, tick: tick, rid: rid };
       },
@@ -503,12 +511,16 @@
   var geo = { c: 10, x0: 0, y0: 0, w: 0, h: 0 };
   function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
   function resize() {
-    var r = canvas.parentElement.getBoundingClientRect();
+    var W = window.innerWidth, H = window.innerHeight;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.max(50, Math.round(r.width * dpr));
-    canvas.height = Math.max(50, Math.round(r.height * dpr));
-    var c = Math.min(r.width / GW, r.height / GH);
-    geo = { c: c, x0: (r.width - c * GW) / 2, y0: (r.height - c * GH) / 2, w: r.width, h: r.height, dpr: dpr };
+    canvas.width = Math.max(50, Math.round(W * dpr));
+    canvas.height = Math.max(50, Math.round(H * dpr));
+    // zero-bar HUD owns the top row (portrait: scoreboard on a second row)
+    var portrait = W <= 640, compact = H <= 520 && W > 560;
+    var top = portrait ? 148 : compact ? 82 : 110;
+    var availW = W - 40, availH = H - top - 20;
+    var c = Math.min(availW / GW, availH / GH);
+    geo = { c: c, x0: (W - c * GW) / 2, y0: top + (availH - c * GH) / 2, w: W, h: H, dpr: dpr };
   }
   window.addEventListener('resize', resize);
   window.addEventListener('pewplay-theme', function () {});
@@ -541,10 +553,35 @@
     var dark = isDark();
     var dpr = geo.dpr || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, geo.w, geo.h);
     var c = geo.c, x0 = geo.x0, y0 = geo.y0, aw = c * GW, ah = c * GH;
+    // backdrop: deep navy (or pale sky) with the arena grid running
+    // through the margins and two faint light trails, so no space is dead
+    var bg = ctx.createLinearGradient(0, 0, 0, geo.h);
+    if (dark) { bg.addColorStop(0, '#0d1430'); bg.addColorStop(1, '#05081a'); }
+    else { bg.addColorStop(0, '#eef4fd'); bg.addColorStop(1, '#c9dcf4'); }
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, geo.w, geo.h);
+    ctx.strokeStyle = dark ? 'rgba(57,215,255,.07)' : 'rgba(21,80,140,.1)';
+    ctx.lineWidth = 1; ctx.beginPath();
+    for (var bx = 48; bx < geo.w; bx += 48) { ctx.moveTo(bx, 0); ctx.lineTo(bx, geo.h); }
+    for (var by = 48; by < geo.h; by += 48) { ctx.moveTo(0, by); ctx.lineTo(geo.w, by); }
+    ctx.stroke();
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 7;
+    ctx.globalAlpha = dark ? .16 : .2; ctx.strokeStyle = dark ? COL_DARK[0] : COL[0];
+    ctx.beginPath(); ctx.moveTo(-10, geo.h * .82); ctx.lineTo(geo.w * .3, geo.h * .82);
+    ctx.lineTo(geo.w * .3, geo.h * .55); ctx.lineTo(geo.w * .62, geo.h * .55); ctx.stroke();
+    ctx.strokeStyle = dark ? COL_DARK[1] : COL[1];
+    ctx.beginPath(); ctx.moveTo(geo.w + 10, geo.h * .24); ctx.lineTo(geo.w * .72, geo.h * .24);
+    ctx.lineTo(geo.w * .72, geo.h * .48); ctx.lineTo(geo.w * .42, geo.h * .48); ctx.stroke();
+    ctx.restore();
     // arena floor
-    ctx.fillStyle = dark ? '#070b1e' : '#eef2fb';
+    var fl = ctx.createLinearGradient(x0, y0, x0, y0 + ah);
+    if (dark) { fl.addColorStop(0, '#0a1029'); fl.addColorStop(1, '#060a1e'); }
+    else { fl.addColorStop(0, '#f4f8fe'); fl.addColorStop(1, '#e2ecfa'); }
+    ctx.fillStyle = 'rgba(5,8,26,.35)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x0, y0 + 7, aw, ah, 10); else ctx.rect(x0, y0 + 7, aw, ah);
+    ctx.fill();
+    ctx.fillStyle = fl;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x0, y0, aw, ah, 10); else ctx.rect(x0, y0, aw, ah);
     ctx.fill();
@@ -554,9 +591,16 @@
     for (var gx = 4; gx < GW; gx += 4) { ctx.moveTo(x0 + gx * c, y0); ctx.lineTo(x0 + gx * c, y0 + ah); }
     for (var gy = 4; gy < GH; gy += 4) { ctx.moveTo(x0, y0 + gy * c); ctx.lineTo(x0 + aw, y0 + gy * c); }
     ctx.stroke();
+    ctx.strokeStyle = dark ? 'rgba(127,232,255,.35)' : 'rgba(21,153,196,.35)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x0, y0, aw, ah, 10); else ctx.rect(x0, y0, aw, ah);
+    ctx.stroke();
     ctx.strokeStyle = dark ? '#7fe8ff' : '#1599c4';
     ctx.lineWidth = 2;
-    ctx.strokeRect(x0, y0, aw, ah);
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x0, y0, aw, ah, 10); else ctx.rect(x0, y0, aw, ah);
+    ctx.stroke();
     var cols = dark ? COL_DARK : COL;
     // trails: colour + a different centre pattern per bike (never colour alone)
     bikes.forEach(function (b) {
@@ -625,21 +669,33 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (phase === 'count') {
       var n = Math.ceil(countT / 500);
+      var pw = Math.min(aw * .72, 460), ph = Math.min(ah * .52, 168);
+      ctx.fillStyle = dark ? 'rgba(11,16,38,.88)' : 'rgba(255,255,255,.9)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x0 + (aw - pw) / 2, y0 + (ah - ph) / 2, pw, ph, 12);
+      else ctx.rect(x0 + (aw - pw) / 2, y0 + (ah - ph) / 2, pw, ph);
+      ctx.fill();
+      ctx.strokeStyle = dark ? 'rgba(127,232,255,.35)' : 'rgba(20,33,61,.16)'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = dark ? '#ffffff' : '#161622';
       ctx.font = '900 ' + Math.round(Math.min(54, ah * 0.16)) + 'px system-ui, sans-serif';
       ctx.fillText(countT > 500 ? String(Math.min(3, n)) : 'GO!', x0 + aw / 2, y0 + ah / 2);
       ctx.font = '700 15px system-ui, sans-serif';
       ctx.fillStyle = dark ? 'rgba(255,255,255,.75)' : 'rgba(22,22,34,.7)';
-      ctx.fillText(mode === 'duo' ? 'Player 1 arrows · Player 2 W A S D' : 'Steer with arrows, swipe or the turn buttons', x0 + aw / 2, y0 + ah * 0.68);
+      ctx.fillText(mode === 'duo' ? 'Player 1 arrows · Player 2 W A S D' : 'Arrows, swipe, tap a side or the turn pads', x0 + aw / 2, y0 + ah * 0.68);
     } else if (phase === 'roundover' && msg) {
-      ctx.fillStyle = dark ? 'rgba(7,11,30,.72)' : 'rgba(238,242,251,.78)';
-      ctx.fillRect(x0, y0 + ah * 0.38, aw, ah * 0.24);
+      var rw = Math.min(aw * .82, 540), rh = Math.min(ah * .34, 128);
+      ctx.fillStyle = dark ? 'rgba(11,16,38,.9)' : 'rgba(255,255,255,.92)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x0 + (aw - rw) / 2, y0 + (ah - rh) / 2, rw, rh, 12);
+      else ctx.rect(x0 + (aw - rw) / 2, y0 + (ah - rh) / 2, rw, rh);
+      ctx.fill();
+      ctx.strokeStyle = dark ? 'rgba(127,232,255,.35)' : 'rgba(20,33,61,.16)'; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = dark ? '#ffffff' : '#161622';
       ctx.font = '900 ' + Math.round(Math.min(34, ah * 0.09)) + 'px system-ui, sans-serif';
-      ctx.fillText(msg, x0 + aw / 2, y0 + ah * 0.47);
+      ctx.fillText(msg, x0 + aw / 2, y0 + ah * 0.465);
       ctx.font = '700 15px system-ui, sans-serif';
       ctx.fillStyle = dark ? 'rgba(255,255,255,.8)' : 'rgba(22,22,34,.75)';
-      ctx.fillText(msgSub, x0 + aw / 2, y0 + ah * 0.56);
+      ctx.fillText(msgSub, x0 + aw / 2, y0 + ah * 0.555);
     }
   }
 
@@ -650,6 +706,7 @@
     var dt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
     if (net && mode === 'online') net.frame(dt);
+    syncPing();
     if (!mode || paused) { if (mode) draw(); return; }
     crashes.forEach(function (cr) { cr.t += dt; });
     var guestOnline = mode === 'online' && room && !room.isHost;
@@ -694,7 +751,9 @@
   requestAnimationFrame(frame);
 
   /* ---------- shell / HUD / overlay ---------- */
-  var startEl = $('start'), hudEl = $('hud'), stageEl = $('stage'), touchEl = $('touch');
+  var startEl = $('start'), touchEl = $('touch');
+  var hudModeEl = $('hud-mode'), hudModeName = $('hud-mode-name'), hudModeSub = $('hud-mode-sub');
+  var scoreEl = $('scoreboard'), pingEl = $('ping'), pingMs = $('ping-ms'), btnFs = $('btn-fullscreen');
   var overlay = $('overlay'), ovTitle = $('ov-title'), ovName = $('ov-name'), ovText = $('ov-text');
   var ovPrimary = $('ov-primary'), ovSecondary = $('ov-secondary');
   var primaryFn = null;
@@ -711,19 +770,43 @@
   ovPrimary.addEventListener('click', function () { ovPrimary.blur(); if (primaryFn) primaryFn(); });
   ovSecondary.addEventListener('click', function () { ovSecondary.blur(); openMenu(); });
 
+  // HUD nel DOM: modalità alto-sinistra, punteggio grande alto-centro
+  // con barretta colore per moto, ping mini basso-sinistra solo online.
   function updateHud() {
     $('hud-score').textContent = scoreLine();
+    if (!wins.length) return;
+    var nm = names(), cols = isDark() ? COL_DARK : COL, html = '';
+    wins.forEach(function (v, i) {
+      html += '<div class="sb-side" style="box-shadow:inset 0 5px 0 ' + cols[i] + '">' +
+        '<div class="sb-name">' + GLYPH[i] + ' ' + nm[i] + '</div>' +
+        '<div class="sb-score">' + v + '</div></div>';
+    });
+    html += '<div class="sb-mid"><span class="sb-big">' + WIN_ROUNDS + '</span><span>ROUNDS TO WIN</span></div>';
+    scoreEl.innerHTML = html;
+    hudModeName.textContent = mode === 'cpu' ? 'vs Computer' : mode === 'duo' ? '2 Players' : 'Online';
+    hudModeSub.textContent = mode === 'cpu'
+      ? ['Easy', 'Normal', 'Hard'][level] + (arena ? ' · 3 rivals' : ' · 1 rival') + ' · first to 3'
+      : mode === 'duo' ? 'Arrows vs W A S D · first to 3' : 'First to 3 rounds';
+  }
+  function syncPing() {
+    if (!pingEl) return;
+    var rtt = (mode === 'online' && net) ? net.stats().rtt : 0;
+    var show = !!(mode && phase !== 'menu' && rtt);
+    pingEl.classList.toggle('hidden', !show);
+    if (show) {
+      pingMs.textContent = rtt + ' ms';
+      pingEl.className = rtt <= 100 ? '' : rtt <= 200 ? 'warn' : 'bad';
+    }
   }
   function showStage() {
     startEl.classList.add('hidden');
-    hudEl.classList.remove('hidden');
-    stageEl.classList.remove('hidden');
+    hudModeEl.classList.remove('hidden');
+    scoreEl.classList.remove('hidden');
+    $('btn-pause').classList.remove('hidden');
     touchEl.classList.remove('hidden');
     touchEl.classList.toggle('solo', mode !== 'duo');
+    touchEl.classList.toggle('duo', mode === 'duo');
     $('pad-p1-label').textContent = mode === 'duo' ? 'Player 1' : 'You';
-    $('hud-mode').textContent = mode === 'cpu'
-      ? 'vs Computer · ' + ['Easy', 'Normal', 'Hard'][level] + (arena ? ' · 3 rivals' : '')
-      : mode === 'duo' ? '2 players' : 'Online duel';
     updateHud();
     resize();
   }
@@ -731,8 +814,10 @@
     leaveOnline();
     mode = null; phase = 'menu'; paused = false;
     hideOverlay();
-    hudEl.classList.add('hidden');
-    stageEl.classList.add('hidden');
+    hudModeEl.classList.add('hidden');
+    scoreEl.classList.add('hidden');
+    pingEl.classList.add('hidden');
+    $('btn-pause').classList.add('hidden');
     touchEl.classList.add('hidden');
     startEl.classList.remove('hidden');
     updateRecord();
@@ -800,8 +885,37 @@
     if (!muted) sndTurn();
   });
 
+  // ── fullscreen: pulsante rosso dentro il gioco, anche in menu ──
+  // Safari iPhone non ha il fullscreen degli elementi: pulsante nascosto.
+  // Se la richiesta viene rifiutata (iframe senza allowfullscreen) si nasconde.
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsSupported() {
+    var el = document.documentElement;
+    return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+              (el.requestFullscreen || el.webkitRequestFullscreen));
+  }
+  function syncFs() { btnFs.setAttribute('aria-label', fsElement() ? 'Exit fullscreen' : 'Enter fullscreen'); }
+  if (!fsSupported()) btnFs.classList.add('hidden');
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  btnFs.addEventListener('click', function () {
+    btnFs.blur();
+    try {
+      var pr;
+      if (fsElement()) pr = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+      else {
+        var el = document.documentElement;
+        pr = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen();
+      }
+      if (pr && pr.catch) pr.catch(function () { btnFs.classList.add('hidden'); });
+    } catch (err) { btnFs.classList.add('hidden'); }
+  });
+  [btnFs, $('btn-pause'), soundBtn].forEach(function (b) {
+    b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  });
+
   syncSegs();
   syncSound();
-  updateRecord();
+  openMenu();
   resize();
 })();

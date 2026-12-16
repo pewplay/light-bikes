@@ -2,8 +2,8 @@
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Light Bikes",
   "description": "Race glowing light bikes that leave walls of light behind them. Trap your rivals and survive the neon arena. Free arcade game in your browser.",
-  "about": "Light Bikes is a fast, tense arcade duel set in a dark neon arena. Every bike leaves a solid wall of light behind it wherever it goes, and that wall never disappears. Touch any wall, your own included, or the edge of the arena, and your bike explodes.\n\nYou can only turn left or right at right angles, and you never stop moving, so every turn is a decision about space. The arena fills up quickly with glowing trails, and the winner is the rider who keeps room to manoeuvre the longest. The best riders do more than survive: they cut across a rival's path and box them into a dead end.\n\nRace a single rival in a duel or take on three at once in a four-bike free-for-all. Choose rivals that are easy-going, smart about open space, or fast and aggressive hunters that try to cut you off. You can also duel a friend on the same screen, or play online with a code or a quick match. The first rider to win three rounds takes the match.",
-  "howToPlay": "Your bike moves on its own; steer with the arrow keys or WASD, swipe, or tap the left or right half of the screen to turn. In 2 players, Player 1 uses the arrows and Player 2 uses W A S D, or both use the on-screen turn buttons. Avoid all walls and trails, and trap your rivals so they crash first. Win three rounds to win the match.",
+  "about": "Light Bikes is a fast, tense arcade duel set in a dark neon arena. Every bike leaves a solid wall of light behind it wherever it goes, and that wall never disappears. Touch any wall, your own included, or the edge of the arena, and your bike explodes.\n\nYou can only turn left or right at right angles, and you never stop moving, so every turn is a decision about space. The arena fills up quickly with glowing trails, and the winner is the rider who keeps room to manoeuvre the longest. The best riders do more than survive: they cut across a rival's path and box them into a dead end.\n\nRace a single rival in a duel or take on three at once in a four-bike free-for-all. Choose rivals that are easy-going, smart about open space, or fast and aggressive hunters that try to cut you off. You can also duel a friend on the same screen, or play online with a code or a quick match. The first rider to win three rounds takes the match.\n\nThe score sits big at the top centre with a colour bar for every bike and the first-to-three rule, the mode at the top left. Online, a small ping readout sits at the bottom left. The red button at the top right switches fullscreen on and off from inside the game, in the menu too, so you can always get back out.",
+  "howToPlay": "Your bike moves on its own; steer with the arrow keys or WASD, swipe, tap the left or right half of the screen, or use the small turn pads in the bottom corners on touch. In 2 players, Player 1 uses the arrows and Player 2 uses W A S D, or each rider uses their own turn pad. Avoid all walls and trails, and trap your rivals so they crash first. Win three rounds to win the match. The red button top-right toggles fullscreen.",
   "controls": [
     {
       "input": "Arrow keys / WASD",
@@ -14,23 +14,33 @@
       "action": "Turn in that direction"
     },
     {
-      "input": "Tap left · right",
+      "input": "Tap left · right half",
       "action": "Turn left · right"
+    },
+    {
+      "input": "Turn pads (touch)",
+      "action": "Small ghost buttons in the bottom corners turn your bike; in 2 players each rider has a pair"
     },
     {
       "input": "2 players: arrows + W A S D",
       "action": "Player 1 and Player 2 steer"
     },
     {
+      "input": "Red button, top right",
+      "action": "Fullscreen on/off, also from the menu"
+    },
+    {
       "input": "Esc / P",
-      "action": "Pause"
+      "action": "Pause (in fullscreen, Esc leaves fullscreen)"
     }
   ],
   "tips": [
     "Stay away from corners and narrow gaps: they become traps.",
     "Cut across a rival's path just ahead of them, not behind.",
     "Keep a big empty area for yourself towards the end of a round.",
-    "In a four-bike arena, let rivals crash into each other first."
+    "In a four-bike arena, let rivals crash into each other first.",
+    "Online, the small ping at the bottom left shows how fast your connection is.",
+    "On a phone, tap the red button top right for fullscreen; tap it again to come back out."
   ],
   "faq": [
     {
@@ -47,11 +57,15 @@
     },
     {
       "question": "Can I play Light Bikes online with a friend?",
-      "answer": "Yes. Choose Online, share the six-character code with a friend, or join a quick match against the next player. The duel is first to win three rounds."
+      "answer": "Yes. Choose Online, share the six-character code with a friend, or join a quick match against the next player. The duel is first to win three rounds. A small ping readout at the bottom left shows your connection speed."
     },
     {
       "question": "Can two people play on the same device?",
-      "answer": "Yes. In 2 players mode you share one screen: Player 1 steers with the arrow keys, Player 2 with W A S D, and on touch screens each rider has their own turn buttons."
+      "answer": "Yes. In 2 players mode you share one screen: Player 1 steers with the arrow keys, Player 2 with W A S D, and on touch screens each rider has their own small turn pad in their bottom corner."
+    },
+    {
+      "question": "How do I use fullscreen?",
+      "answer": "Tap the red button at the top right: it works in the menu and during the match, and tapping it again (or pressing Esc) leaves fullscreen. On iPhone, where Safari does not offer element fullscreen, the button is hidden."
     }
   ],
   "category": "Arcade",
