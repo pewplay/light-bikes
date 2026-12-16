@@ -12,8 +12,11 @@
  * true message age. The guest never waits for the host to see its own turn:
  * a turn bends the predicted head in the same frame it is pressed and is
  * sent as a reliable event; the host applies it at its next step and its
- * state reconciles the prediction. The rival head is extrapolated by
- * velocity x message age (cap 100 ms). No fixed-constant chases anywhere.
+ * state reconciles the prediction. On the guest screen both drawn heads
+ * are display movers: they glide continuously and turn at right angles
+ * (one axis per frame, never diagonally), speeding up or slowing down to
+ * stay with the authoritative state (extrapolated by message age, cap
+ * 100 ms) instead of teleporting cell to cell when a snapshot lands.
  * Zero-bar HUD (Tank Duel standard, adapted): mode panel top-left, big
  * scoreboard top-centre with a colour bar per bike, red fullscreen +
  * pause/sound top-right (also in the menu), mini ping bottom-left
@@ -74,6 +77,7 @@
   var mode = null;            // 'cpu' | 'duo' | 'online'
   var phase = 'menu';         // 'count' | 'run' | 'roundover' | 'matchover'
   var bikes = [], grid = null, wins = [], tick = 0, rid = 0;
+  var disp = [null, null], predQueue = []; // guest display heads + predicted turns
   var stepMs = STEP_DUO, acc = 0, countT = 0, roundT = 0, msg = '', msgSub = '';
   var paused = false, matchCounted = false;
   var crashes = [];
@@ -98,6 +102,7 @@
       grid[s[1] * GW + s[0]] = i + 1;
     }
     tick = 0; acc = 0; crashes = []; msg = ''; msgSub = '';
+    disp = [null, null]; predQueue = [];
   }
   function startMatch(m) {
     mode = m;
@@ -266,7 +271,7 @@
   }
   function pressRel(side) {
     if (mode === 'online' && room && !room.isHost) {
-      var base = predDir != null ? predDir : (bikes[1] ? bikes[1].d : 2);
+      var base = predQueue.length ? predQueue[predQueue.length - 1].d : (bikes[1] ? bikes[1].d : 2);
       guestTurn((base + (side > 0 ? 1 : 3)) % 4);
     } else relTurn(myBikeIndex(), side);
   }
@@ -327,18 +332,34 @@
   /* ---------- online ---------- */
   var room = null, net = null;
   var againMe = false, againPeer = false, waitShown = false;
-  var predDir = null, predAt = 0, predTick = -1;   // guest: my predicted heading
   var hostTickAt = 0, hostAge = 0;                  // guest: when host state was made
   var guestHistTick = -1;
 
   function guestTurn(d) {
     var b = bikes[1];
     if (!b || !b.alive || phase !== 'run') return;
-    var base = predDir != null ? predDir : b.d;
+    var base = predQueue.length ? predQueue[predQueue.length - 1].d : b.d;
     if (d === base || d === (base + 2) % 4) return;
-    predDir = d; predAt = performance.now(); predTick = tick;
+    if (predQueue.length >= 3) return; // host queue holds 3: predict only what it can apply
+    predQueue.push({ d: d, at: performance.now() });
+    // bend the drawn head at the next frame, at a right angle, from
+    // wherever it is now: queued, so rapid turns each get their corner
+    if (!disp[1]) guestHead(1, performance.now());
+    disp[1].pending.push(d);
     sndTurn();
     if (net) net.event('turn', { k: 'turn', d: d, tick: tick, rid: rid });
+  }
+  // Drop predicted turns the host has applied (its heading reached them,
+  // possibly passing through the first between two snapshots). Never drop
+  // one just because time/ticks passed: that snapped the head back and,
+  // combined with the snapshot jump, drew it diagonally.
+  function prunePred() {
+    var b = bikes[1];
+    if (!b) { predQueue = []; return; }
+    while (predQueue.length && b.d === predQueue[0].d) predQueue.shift();
+    if (predQueue.length > 1 && b.d === predQueue[1].d) predQueue.splice(0, 2);
+    // safety net only: a reliable turn event should confirm within ~1.5 s
+    if (predQueue.length && performance.now() - predQueue[0].at > 1500) predQueue = [];
   }
   function hostState() {
     return {
@@ -367,7 +388,7 @@
       grid = new Uint8Array(GW * GH);
       bikes.forEach(function (b, i) { grid[b.y * GW + b.x] = i + 1; });
       hist = []; guestHistTick = p.tick;
-      predDir = null;
+      predQueue = []; disp = [null, null];
       if (phase !== 'matchover') { phase = p.ph === 'count' ? 'count' : 'run'; countT = 900; }
       updateHud();
       return;
@@ -399,7 +420,7 @@
       if (b.alive && !h[3]) { crashes.push({ x: b.x, y: b.y, i: i, t: 0 }); sndCrash(); }
       b.alive = !!h[3];
     });
-    if (predDir != null && (bikes[1].d === predDir || tick > predTick + 2)) predDir = null;
+    prunePred();
     if (p.ph === 'run' && phase === 'count') phase = 'run';
     updateHud();
   }
@@ -430,7 +451,10 @@
       }
       return { i: i, x: x, y: y, px: x, py: y, d: h.d, alive: !!h.a, trail: trail, queue: [] };
     });
-    predDir = null;
+    // keep the drawn heads where they are: the movers walk orthogonally
+    // back to the authoritative line instead of teleporting diagonally
+    predQueue = [];
+    disp.forEach(function (dp, i) { if (dp) { dp.pending = []; dp.corr = null; dp.dir = bikes[i].d; } });
     updateHud();
   }
   function onNetEvent(type, d, age) {
@@ -478,7 +502,7 @@
   function startOnline(r) {
     room = r;
     mode = 'online';
-    againMe = againPeer = false; waitShown = false; predDir = null; hist = [];
+    againMe = againPeer = false; waitShown = false; predQueue = []; disp = [null, null]; hist = [];
     startMatch('online');
     net = window.PewPlayNet.create(room, {
       getState: function () {
@@ -525,28 +549,81 @@
   window.addEventListener('resize', resize);
   window.addEventListener('pewplay-theme', function () {});
 
+  // Guest display head: a mover that only ever travels along one axis.
+  // The old formula (authoritative cell + predicted offset on the other
+  // axis) moved diagonally whenever a snapshot landed mid-turn, and the
+  // single predicted heading was overwritten/cleared after a couple of
+  // rapid turns, snapping the head back across the corner. Here the head
+  // keeps its own position and heading: turns (predicted for my bike,
+  // authoritative for the rival) bend it at a right angle from wherever
+  // it is, one axis per frame; speed eases up/down to stay with the
+  // authoritative head extrapolated by message age; a lateral offset
+  // left by prediction is walked off with a small orthogonal jog.
+  function guestHead(i, now, update) {
+    var b = bikes[i];
+    var dp = disp[i];
+    if (!dp) {
+      dp = disp[i] = { x: b.x, y: b.y, dir: b.d, lastT: now, pending: [], corr: null, corrAt: 0 };
+      return [dp.x, dp.y];
+    }
+    // move once per drawn frame only: headPos is also called by probes
+    // and twice per draw, and several small updates between two samples
+    // could add up to a diagonal displacement
+    if (!update) return [dp.x, dp.y];
+    var dt = Math.min(100, Math.max(0, now - dp.lastT));
+    dp.lastT = now;
+    if (phase !== 'run' || !b.alive || dt === 0) return [dp.x, dp.y];
+    var ageMs = Math.min(100, Math.max(0, now - hostTickAt));
+    var tx = b.x + DIRS[b.d][0] * ageMs / STEP_ONLINE;
+    var ty = b.y + DIRS[b.d][1] * ageMs / STEP_ONLINE;
+    if (Math.hypot(tx - dp.x, ty - dp.y) > 24) { // true desync only, never mid-turn
+      dp.x = tx; dp.y = ty; dp.dir = b.d; dp.pending = []; dp.corr = null;
+      return [dp.x, dp.y];
+    }
+    var budget = Math.min(0.75, dt / STEP_ONLINE); // cells/frame cap: a hitch never teleports the head
+    if (dp.corr) {
+      var stepC = Math.min(budget * 1.5, dp.corr.left);
+      dp.x += DIRS[dp.corr.dir][0] * stepC;
+      dp.y += DIRS[dp.corr.dir][1] * stepC;
+      dp.corr.left -= stepC;
+      if (dp.corr.left <= 1e-9) { dp.dir = dp.corr.back; dp.corr = null; }
+      return [dp.x, dp.y]; // remainder discarded: one axis this frame
+    }
+    if (dp.pending.length) dp.dir = dp.pending.shift();
+    else if (i !== 1 || !predQueue.length) dp.dir = b.d;
+    // else: my predicted heading stands until the host confirms it
+    var h = DIRS[dp.dir];
+    var relX = tx - dp.x, relY = ty - dp.y;
+    var along = relX * h[0] + relY * h[1];
+    var lat = relX * -h[1] + relY * h[0]; // signed offset from the true line
+    var predicting = i === 1 && (predQueue.length || dp.pending.length);
+    if (!predicting && dp.dir === b.d && Math.abs(lat) >= 0.45 && along > -2 &&
+        now - dp.corrAt > 300) {
+      // jog sideways onto the authoritative line, then resume heading
+      var side = lat > 0 ? [-h[1], h[0]] : [h[1], -h[0]];
+      var corrDir = DIRS.findIndex(function (d) { return d[0] === side[0] && d[1] === side[1]; });
+      dp.corr = { dir: corrDir, left: Math.abs(lat), back: dp.dir };
+      dp.corrAt = now;
+      var stepJ = Math.min(budget * 1.5, dp.corr.left);
+      dp.x += side[0] * stepJ; dp.y += side[1] * stepJ;
+      dp.corr.left -= stepJ;
+      if (dp.corr.left <= 1e-9) { dp.dir = dp.corr.back; dp.corr = null; }
+      return [dp.x, dp.y];
+    }
+    var speed = predicting ? 0.85 : Math.min(1.7, Math.max(0.4, 1 + along * 0.6));
+    var move = budget * speed;
+    if (!predicting && along > 0) move = Math.min(move, along + 0.35);
+    dp.x = Math.min(GW - 0.5, Math.max(-0.5, dp.x + h[0] * move));
+    dp.y = Math.min(GH - 0.5, Math.max(-0.5, dp.y + h[1] * move));
+    return [dp.x, dp.y];
+  }
   // head position in cell coordinates, gliding between steps.
-  // Guest: rival extrapolated by velocity x age (cap 100 ms); own head
-  // bends with the predicted turn in the same frame as the input.
   function headPos(i) {
     var b = bikes[i];
     if (!b) return [0, 0];
-    if (mode === 'online' && room && !room.isHost) {
-      var ageMs = Math.min(100, Math.max(0, performance.now() - hostTickAt));
-      var cells = phase === 'run' && b.alive ? ageMs / STEP_ONLINE : 0;
-      if (i === 1 && predDir != null && b.alive) {
-        // Predicted turn as an L: to the corner along the old heading, then
-        // along the new one (draw() inserts the corner point in the trail,
-        // so no segment ever runs diagonally).
-        var bend = Math.min(1, (performance.now() - predAt) / STEP_ONLINE);
-        var straight = Math.min(cells, 1);
-        return [b.x + DIRS[b.d][0] * straight + DIRS[predDir][0] * bend * 0.5,
-                b.y + DIRS[b.d][1] * straight + DIRS[predDir][1] * bend * 0.5];
-      }
-      return [b.x + DIRS[b.d][0] * cells, b.y + DIRS[b.d][1] * cells];
-    }
+    if (mode === 'online' && room && !room.isHost) return guestHead(i, performance.now(), false);
     var k = phase === 'run' && b.alive ? Math.min(1, acc / stepMs) : 1;
-    return [b.px + (b.x - b.px) * k + DIRS[b.d][0] * k * 0, b.py + (b.y - b.py) * k];
+    return [b.px + (b.x - b.px) * k, b.py + (b.y - b.py) * k];
   }
   function draw() {
     if (!grid) return;
@@ -602,6 +679,10 @@
     if (ctx.roundRect) ctx.roundRect(x0, y0, aw, ah, 10); else ctx.rect(x0, y0, aw, ah);
     ctx.stroke();
     var cols = dark ? COL_DARK : COL;
+    if (mode === 'online' && room && !room.isHost) {
+      var nowMs = performance.now();
+      guestHead(0, nowMs, true); guestHead(1, nowMs, true);
+    }
     // trails: colour + a different centre pattern per bike (never colour alone)
     bikes.forEach(function (b) {
       if (b.trail.length < 1) return;
@@ -612,10 +693,14 @@
           var px = x0 + (p[0] + 0.5) * c, py = y0 + (p[1] + 0.5) * c;
           if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         });
-        if (mode === 'online' && room && !room.isHost && b.i === 1 && predDir != null && b.alive) {
-          // corner of the predicted L, so the trail bends at a right angle
-          var ageC = Math.min(1, Math.max(0, performance.now() - hostTickAt) / STEP_ONLINE);
-          ctx.lineTo(x0 + (b.x + DIRS[b.d][0] * ageC + 0.5) * c, y0 + (b.y + DIRS[b.d][1] * ageC + 0.5) * c);
+        if (mode === 'online' && room && !room.isHost) {
+          // join the authoritative trail to the drawn head with an L, so
+          // the last segment is orthogonal even while prediction and the
+          // host disagree by a cell or two (both bikes, not just mine)
+          var last = b.trail[b.trail.length - 1];
+          if (Math.abs(head[0] - last[0]) > 1e-9 && Math.abs(head[1] - last[1]) > 1e-9) {
+            ctx.lineTo(x0 + (head[0] + 0.5) * c, y0 + (last[1] + 0.5) * c);
+          }
         }
         ctx.lineTo(x0 + (head[0] + 0.5) * c, y0 + (head[1] + 0.5) * c);
       };
@@ -648,7 +733,7 @@
       else if (b.i === 2) { ctx.moveTo(0, -r * 1.15); ctx.lineTo(r * 1.05, r * 0.85); ctx.lineTo(-r * 1.05, r * 0.85); ctx.closePath(); }
       else { ctx.moveTo(0, -r * 1.2); ctx.lineTo(r, 0); ctx.lineTo(0, r * 1.2); ctx.lineTo(-r, 0); ctx.closePath(); }
       ctx.fill(); ctx.stroke();
-      var d = (mode === 'online' && room && !room.isHost && b.i === 1 && predDir != null) ? predDir : b.d;
+      var d = (mode === 'online' && room && !room.isHost && disp[b.i]) ? disp[b.i].dir : b.d;
       ctx.fillStyle = cols[b.i];
       ctx.beginPath();
       ctx.arc(DIRS[d][0] * r * 0.45, DIRS[d][1] * r * 0.45, Math.max(1.6, r * 0.34), 0, 7);

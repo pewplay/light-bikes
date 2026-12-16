@@ -20,3 +20,10 @@ node tests/multiplayer.test.cjs --delay 150 --jitter 80 --duplicate 0.1 --seed 4
 ```
 
 Exit code 0 = pass. The `tests/` folder is excluded from the published site.
+
+Regression test for the guest head going diagonal after rapid turns
+(samples both drawn heads every frame, asserts single-axis movement):
+
+```bash
+node tests/guest-turns.test.cjs --delay 120 --jitter 60
+```
