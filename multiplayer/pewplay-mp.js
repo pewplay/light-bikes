@@ -191,29 +191,78 @@ async function connect(opts) {
   }
 
   /**
-   * Partita pubblica: prova a entrare in una stanza in attesa; se non c'è, ne crea una
+   * Partita pubblica: entra nella stanza in attesa da più tempo; se non c'è, ne crea una
    * e aspetta in coda. La Promise si risolve subito con la stanza: ascolta 'full'.
+   * Se due giocatori premono Quick match quasi insieme, ognuno crea la sua stanza: chi è
+   * arrivato dopo se ne accorge (controllo ripetuto mentre aspetta), entra nella stanza
+   * dell'altro e la sua stanza emette 'moved' con la nuova stanza (la lobby la segue da sola).
+   * L'annuncio in coda viene rinnovato mentre si aspetta, così chi aspetta da tanto resta visibile.
    */
   async function quickMatch({ max = 2 } = {}) {
+    max = Math.max(2, Math.min(8, max | 0));
     const q = f.query(r(`queue/${game}`), f.orderByChild('t'), f.limitToFirst(20));
-    const snap = await f.get(q);
-    const now = serverNow();
-    const offers = [];
-    snap.forEach(child => {
-      const v = child.val();
-      if (child.key !== uid && v && v.max === max && now - v.t < QUEUE_MAX_AGE) offers.push(v);
-    });
-    for (const offer of offers) {
-      try { return await joinRoom(offer.code); } catch (e) { /* già presa o chiusa: prossima */ }
+    const fresh = v => v && v.max === max && typeof v.t === 'number' && serverNow() - v.t < QUEUE_MAX_AGE;
+    // Solo stanze ancora aperte (non piene, non chiuse): niente attese in stanze morte.
+    async function tryJoin(offer) {
+      try {
+        const meta = (await f.get(r(roomPath(offer.code) + '/meta'))).val();
+        if (!meta || meta.status !== 'open' || meta.host === uid) return null;
+        return await joinRoom(offer.code);
+      } catch (e) { return null; /* già presa o chiusa: prossima */ }
     }
+    const offers = [];
+    (await f.get(q)).forEach(child => { const v = child.val(); if (child.key !== uid && fresh(v)) offers.push(v); });
+    offers.sort((x, y) => x.t - y.t);
+    for (const offer of offers) { const joined = await tryJoin(offer); if (joined) return joined; }
+
     const room = await createRoom({ max, isPublic: true });
     const qRef = r(`queue/${game}/${uid}`);
-    await f.set(qRef, { code: room.code, t: f.serverTimestamp(), max });
+    const announce = () => f.set(qRef, { code: room.code, t: f.serverTimestamp(), max });
+    await announce();
     await f.onDisconnect(qRef).remove();
-    const unqueue = () => { f.remove(qRef).catch(() => {}); f.onDisconnect(qRef).cancel().catch(() => {}); };
+    let timers = [], done = false;
+    const waiting = () => !done && !room.closed && !room._wasFull && room.playerCount < 2;
+    const unqueue = () => {
+      if (done) return;
+      done = true;
+      timers.forEach(clearInterval); timers = [];
+      f.remove(qRef).catch(() => {}); f.onDisconnect(qRef).cancel().catch(() => {});
+    };
     room.on('full', unqueue);
     room.on('closed', unqueue);
     room._onLeave.push(unqueue);
+    // Chi aspetta rinnova l'annuncio: resta visibile anche dopo QUEUE_MAX_AGE.
+    timers.push(setInterval(() => { if (waiting()) announce().catch(() => {}); }, 30000));
+    // Partenza contemporanea: chi è arrivato dopo (t più alto, a parità l'uid maggiore) cede.
+    let checking = false;
+    const check = async () => {
+      if (checking || !waiting()) return;
+      checking = true;
+      try {
+        const snap = await f.get(q);
+        let mine = null;
+        snap.forEach(c => { if (c.key === uid) mine = c.val(); });
+        if (!mine || typeof mine.t !== 'number') return;
+        const older = [];
+        snap.forEach(c => {
+          const v = c.val();
+          if (c.key !== uid && fresh(v) && v.code !== room.code && (v.t < mine.t || (v.t === mine.t && c.key < uid))) older.push(v);
+        });
+        older.sort((x, y) => x.t - y.t);
+        for (const offer of older) {
+          if (!waiting()) return;
+          const other = await tryJoin(offer);
+          if (!other) continue;
+          if (!waiting()) { other.leave(); return; } // nel frattempo qualcuno è entrato da me
+          unqueue();
+          room.emit('moved', other);   // prima di leave(): la lobby passa alla nuova stanza
+          await room.leave();
+          return;
+        }
+      } catch (e) { /* riprova al prossimo giro */ } finally { checking = false; }
+    };
+    setTimeout(check, 700);
+    timers.push(setInterval(check, 3000));
     return room;
   }
 
@@ -449,5 +498,5 @@ async function connect(opts) {
   return { uid, game, createRoom, joinRoom, quickMatch, normalizeCode };
 }
 
-global.PewPlayMP = { connect, normalizeCode, version: '1.3.0' };
+global.PewPlayMP = { connect, normalizeCode, version: '1.4.0' };
 })(typeof window !== 'undefined' ? window : globalThis);
