@@ -151,6 +151,11 @@
       onWaiting();
       r.on('full', function () { if (room === r) ready(r); });
       r.on('closed', function () { if (room === r) { room = null; menu(); } });
+      // Quick match: due giocatori partiti insieme si ritrovano nella stessa stanza.
+      r.on('moved', function (nr) {
+        if (room !== r || closed) { try { nr.leave(); } catch (e) {} return; }
+        waitFull(nr, function () {});
+      });
     }
 
     function menu() {
