@@ -1,9 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Light Bikes",
-  "description": "Race glowing light bikes that leave walls of light behind them. Trap your rivals and survive the neon arena. Free arcade game in your browser.",
-  "about": "Light Bikes is a fast, tense arcade duel set in a dark neon arena. Every bike leaves a solid wall of light behind it wherever it goes, and that wall never disappears. Touch any wall, your own included, or the edge of the arena, and your bike explodes.\n\nYou can only turn left or right at right angles, and you never stop moving, so every turn is a decision about space. The arena fills up quickly with glowing trails, and the winner is the rider who keeps room to manoeuvre the longest. The best riders do more than survive: they cut across a rival's path and box them into a dead end.\n\nRace a single rival in a duel or take on three at once in a four-bike free-for-all. Choose rivals that are easy-going, smart about open space, or fast and aggressive hunters that try to cut you off. You can also duel a friend on the same screen, or play online with a code or a quick match. The first rider to win three rounds takes the match.\n\nThe score sits big at the top centre with a colour bar for every bike and the first-to-three rule, the mode at the top left. Online, a small ping readout sits at the bottom left. The red button at the top right switches fullscreen on and off from inside the game, in the menu too, so you can always get back out.",
-  "howToPlay": "Your bike moves on its own; steer with the arrow keys or WASD, swipe, tap the left or right half of the screen, or use the small turn pads in the bottom corners on touch. In 2 players, Player 1 uses the arrows and Player 2 uses W A S D, or each rider uses their own turn pad. Avoid all walls and trails, and trap your rivals so they crash first. Win three rounds to win the match. The red button top-right toggles fullscreen.",
+  "seoTitle": "Light Bikes: Free 2 Player Neon Arcade Game",
+  "description": "Light Bikes is a free online arcade duel: trap rivals with your wall of light against the computer, a friend on one screen or players online.",
+  "about": "Light Bikes is a fast, tense arcade duel set in a dark neon arena. Every bike leaves a solid wall of light behind it wherever it goes, and that wall never disappears. Touch any wall, your own included, or the edge of the arena, and your bike explodes.\n\nYou can only turn left or right at right angles, and you never stop moving, so every turn is a decision about space. The arena fills up quickly with glowing trails, and the winner is the rider who keeps room to manoeuvre the longest. The best riders do more than survive: they cut across a rival's path and box them into a dead end.\n\nRace a single rival in a duel or take on three at once in a four-bike free-for-all. Choose rivals that are easy-going, smart about open space, or fast and aggressive hunters that try to cut you off. You can also duel a friend on the same screen, or play online with a code or a quick match. The first rider to win three rounds takes the match.\n\nThe score sits big at the top centre with a colour bar for every bike and the first-to-three rule, the mode at the top left.",
+  "howToPlay": "In Light Bikes your goal is to outlast your rivals in a neon arena. Your bike never stops and leaves a solid wall of light behind it. Turn left or right with the arrow keys, WASD, swipes, taps on either half of the screen or the turn pads. Hitting any trail, including your own, or the arena edge makes you explode.\n\nThe last rider surviving wins the round, and the first to win three rounds takes the match. If nobody survives, the round is a draw. Race one rival or three at once, against easy-going, space-aware or aggressive opponents. Two players can share a screen, with Player 1 on the arrows and Player 2 on WASD, or you can play online with a code or quick match.",
   "controls": [
     {
       "input": "Arrow keys / WASD",
@@ -38,11 +39,13 @@
     "Stay away from corners and narrow gaps: they become traps.",
     "Cut across a rival's path just ahead of them, not behind.",
     "Keep a big empty area for yourself towards the end of a round.",
-    "In a four-bike arena, let rivals crash into each other first.",
-    "Online, the small ping at the bottom left shows how fast your connection is.",
-    "On a phone, tap the red button top right for fullscreen; tap it again to come back out."
+    "In a four-bike arena, let rivals crash into each other first."
   ],
   "faq": [
+    {
+      "question": "How do you win at Light Bikes?",
+      "answer": "Keep open space around you and cut across rivals to box them into dead ends. Stay away from corners and narrow gaps, and be the first to take three rounds."
+    },
     {
       "question": "Is Light Bikes free to play?",
       "answer": "Yes. Light Bikes is free and runs in your browser with no download or account."
@@ -57,7 +60,7 @@
     },
     {
       "question": "Can I play Light Bikes online with a friend?",
-      "answer": "Yes. Choose Online, share the six-character code with a friend, or join a quick match against the next player. The duel is first to win three rounds. A small ping readout at the bottom left shows your connection speed."
+      "answer": "Yes. Choose Online, share the six-character code with a friend, or join a quick match against the next player. The duel is first to win three rounds."
     },
     {
       "question": "Can two people play on the same device?",
